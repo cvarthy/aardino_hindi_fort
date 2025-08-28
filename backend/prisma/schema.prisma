@@ -1,0 +1,204 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String   @id @default(cuid())
+  email                 String   @unique
+  name                  String
+  locale                String   @default("en")
+  nativeLanguage        String?
+  currentLevel          String   @default("parichaya")
+  currentModule         String   @default("m0")
+  currentLesson         String?
+  totalStudyTime        Int      @default(0) // in seconds
+  totalLessonsCompleted Int      @default(0)
+  totalAssessmentsTaken Int      @default(0)
+  averageScore          Float    @default(0)
+  isOnboarded           Boolean  @default(false)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  // Relations
+  userProgress          UserProgress[]
+  assessmentAttempts    AssessmentAttempt[]
+  userSessions          UserSession[]
+  userAchievements      UserAchievement[]
+
+  @@map("users")
+}
+
+model Level {
+  id          String   @id @default(cuid())
+  name        String   @unique // parichaya, prathmik, madhyama
+  displayName String
+  orderIndex  Int
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  modules     Module[]
+  assessmentItems AssessmentItem[]
+
+  @@map("levels")
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  levelId     String
+  name        String   // m0, m1, m2, etc.
+  title       String
+  description String?
+  orderIndex  Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  level       Level    @relation(fields: [levelId], references: [id])
+  lessons     Lesson[]
+
+  @@map("modules")
+}
+
+model Lesson {
+  id              String   @id @default(cuid())
+  moduleId        String
+  title           String
+  description     String?
+  content         Json     // JSON content structure
+  assets          Json?    // audio, images, videos
+  durationMinutes Int      @default(10)
+  difficulty      Int      @default(1) // 1-5 scale
+  orderIndex      Int      @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  module          Module   @relation(fields: [moduleId], references: [id])
+
+  @@map("lessons")
+}
+
+model AssessmentItem {
+  id              String   @id @default(cuid())
+  levelId         String
+  skill           String   // reading, listening, grammar, usage, writing
+  difficulty      Int      // 1-5 scale
+  itemType        String   // mcq, cloze, matching, transformation, dictation
+  stem            String   // question or prompt text
+  options         Json?    // for multiple choice options
+  correctAnswer   String
+  rubric          Json?    // scoring criteria
+  sourceReference String?
+  audioUrl        String?  // for listening items
+  imageUrl        String?  // for visual items
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  level           Level    @relation(fields: [levelId], references: [id])
+  attempts        AssessmentAttempt[]
+
+  @@map("assessment_items")
+}
+
+model UserProgress {
+  id                String    @id @default(cuid())
+  userId            String
+  levelId           String
+  moduleId          String
+  lessonId          String
+  status            String    @default("not_started") // not_started, in_progress, completed
+  score             Float?
+  timeSpentSeconds  Int       @default(0)
+  attemptsCount     Int       @default(0)
+  lastAttemptAt     DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relations
+  user              User      @relation(fields: [userId], references: [id])
+
+  @@map("user_progress")
+}
+
+model AssessmentAttempt {
+  id           String   @id @default(cuid())
+  userId       String
+  levelId      String
+  testId       String?
+  itemId       String
+  userAnswer   String?
+  isCorrect    Boolean?
+  timeTakenMs  Int?
+  createdAt    DateTime @default(now())
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id])
+  item         AssessmentItem @relation(fields: [itemId], references: [id])
+
+  @@map("assessment_attempts")
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  sessionId String   @unique
+  startTime DateTime @default(now())
+  endTime   DateTime?
+  duration  Int?     // in seconds
+  deviceInfo Json?   // device information
+  createdAt DateTime @default(now())
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("user_sessions")
+}
+
+model UserAchievement {
+  id          String   @id @default(cuid())
+  userId      String
+  achievement String   // achievement type
+  title       String
+  description String?
+  iconUrl     String?
+  earnedAt    DateTime @default(now())
+
+  // Relations
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@map("user_achievements")
+}
+
+model ContentVersion {
+  id          String   @id @default(cuid())
+  version     String   @unique
+  description String?
+  isActive    Boolean  @default(false)
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@map("content_versions")
+}
+
+model SystemConfig {
+  id    String @id @default(cuid())
+  key   String @unique
+  value Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_config")
+}
